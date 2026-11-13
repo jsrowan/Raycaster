@@ -84,7 +84,6 @@ public:
         timeDelta *= c_ticksPerSecond;
         timeDelta /= m_qpcFrequency.QuadPart;
         m_frameTicks = timeDelta;
-        m_frameCount++;
 
         if (m_isFixedTimeStep)
         {
@@ -110,6 +109,9 @@ public:
             m_leftOverTicks = 0;
             update();
         }
+
+        // Frame count is zeros-based so, during the first frame's update(), it should remain zero
+        m_frameCount++;
     }
 
 private:

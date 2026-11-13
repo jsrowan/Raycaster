@@ -145,6 +145,7 @@
     <ClInclude Include="Common.h" />
     <ClInclude Include="Device.h" />
     <ClInclude Include="Game.h" />
+    <ClInclude Include="stb_image.h" />
     <ClInclude Include="StepTimer.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -14,6 +14,47 @@ struct Color
 	uint8_t a;
 };
 
+template<typename T, std::size_t Align>
+struct AlignedAllocator
+{
+	using value_type = T;
+
+	AlignedAllocator() noexcept = default;
+
+	template<typename U>
+	AlignedAllocator(const AlignedAllocator<U, Align>&) noexcept {}
+
+	T* allocate(std::size_t n)
+	{
+		if (n == 0)
+		{
+			return nullptr;
+		}
+
+		if (n > std::numeric_limits<std::size_t>::max() / sizeof(T))
+		{
+			throw std::bad_array_new_length();
+		}
+
+		return static_cast<T*>(::operator new(n * sizeof(T), std::align_val_t{ Align }));
+	}
+
+	void deallocate(T* p, [[maybe_unused]] std::size_t n) noexcept
+	{
+		::operator delete(p, std::align_val_t{ Align });
+	}
+
+	template<typename U>
+	struct rebind { using other = AlignedAllocator<U, Align>; };
+};
+
+template<typename T, typename U, std::size_t A>
+bool operator==([[maybe_unused]] const AlignedAllocator<T, A>& lhs, 
+	[[maybe_unused]] const AlignedAllocator<U, A>& rhs) noexcept
+{
+	return true;
+}
+
 class Framebuffer
 {
 public:
@@ -34,6 +75,11 @@ public:
 		m_buffer.resize(m_stride * m_height);
 	}
 
+	void Clear()
+	{
+		std::fill(m_buffer.begin(), m_buffer.end(), Color{});
+	}
+
 	Color& operator()(int r, int c)
 	{
 		return m_buffer[r * m_stride + c];
@@ -45,7 +91,7 @@ public:
 	}
 
 private:
-	std::vector<Color> m_buffer;
+	std::vector<Color, AlignedAllocator<Color, 64>> m_buffer;
 	int m_width;
 	int m_height;
 	int m_stride;

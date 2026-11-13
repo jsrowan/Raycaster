@@ -22,6 +22,7 @@ namespace
 	constexpr int DEFAULT_WIDTH = 640;
 	constexpr int DEFAULT_HEIGHT = 480;
 	constexpr UINT WM_TOGGLEFULLSCREEN = WM_USER;
+	constexpr double SMOOTHING = 0.95;
 	
 	void ValidateWindowPlacement(WINDOWPLACEMENT& wp)
 	{
@@ -239,9 +240,12 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, [[maybe_unused]] _In_opt_ HINSTANC
 
 	// Game loop timing
 	StepTimer timer;
-	//timer.SetFixedTimeStep(true);
-	//timer.SetTargetUpdateDeltaSeconds(1.0 / 30);
 	bool gamePaused = false;
+
+	// This timer will be used to benchmark the rendering loop
+	LARGE_INTEGER freq;
+	QueryPerformanceFrequency(&freq);
+	double duration = 0.0;
 
 	ShowWindow(hWnd, SW_SHOWNORMAL);
 
@@ -286,7 +290,32 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, [[maybe_unused]] _In_opt_ HINSTANC
 			
 			timer.Tick([&]() { 
 				pGame->Update(timer); 
+
+				// Time the CPU rendering function only
+				LARGE_INTEGER t0;
+				QueryPerformanceCounter(&t0);
 				pGame->Render(timer, pDevice->GetFramebuffer());
+				LARGE_INTEGER t1;
+				QueryPerformanceCounter(&t1);
+
+				// Exponential smoothing of the frame time
+				double newDuration = (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+				if (duration == 0.0)
+				{
+					duration = newDuration;
+				}
+				else
+				{
+					duration = duration * SMOOTHING + newDuration * (1.0 - SMOOTHING);
+				};
+
+				// Display the time on the window
+				if (timer.GetFrameCount() % 60 == 0)
+				{
+					char buf[128];
+					sprintf_s(buf, "%.2f ms", duration);
+					SetWindowTextA(hWnd, buf);
+				}
 			});
 			pDevice->Present();
 		}
